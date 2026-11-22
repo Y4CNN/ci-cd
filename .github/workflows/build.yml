@@ -1,0 +1,54 @@
+name: Build artifact
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the project
+        run: npm run build
+
+      - name: Check generated files
+        run: |
+          if [ -d dist ] && find dist -type f -print -quit | grep -q .; then
+            echo "Build files found in dist/."
+          else
+            echo "::error::The build did not generate any files in dist/."
+            exit 1
+          fi
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: dist/
+
+      - name: Write job summary
+        if: always()
+        run: |
+          echo "## Build result" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Job status: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Artifact: build" >> "$GITHUB_STEP_SUMMARY"
+          if [ -d dist ]; then
+            echo "- Files generated:" >> "$GITHUB_STEP_SUMMARY"
+            find dist -type f -print | sort | sed 's#^#  - `#; s#$#`#' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- No dist/ directory was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
